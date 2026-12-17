@@ -1,0 +1,138 @@
+services:
+  workout-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: workout
+      POSTGRES_PASSWORD: workout_secret
+      POSTGRES_DB: workouts
+    volumes:
+      - workout_db_data:/var/lib/postgresql/data
+      - ./workout/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workout -d workouts"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [workout-net]
+
+  stats-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stats
+      POSTGRES_PASSWORD: stats_secret
+      POSTGRES_DB: stats
+    volumes:
+      - stats_db_data:/var/lib/postgresql/data
+      - ./stats/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stats -d stats"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [workout-net]
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [workout-net]
+
+  kafka:
+    image: bitnamilegacy/kafka:3.7.0
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+    networks: [workout-net]
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [workout-net]
+
+  workout:
+    build:
+      context: ./workout
+      dockerfile: Dockerfile
+    ports:
+      - "8082:8082"
+    environment:
+      HTTP_PORT: "8082"
+      DB_HOST: workout-db
+      DB_PORT: "5432"
+      DB_USER: workout
+      DB_PASSWORD: workout_secret
+      DB_NAME: workouts
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC: workout.events
+      STATS_GRPC_ADDR: stats:9083
+    depends_on:
+      stats:
+        condition: service_started
+      workout-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [workout-net]
+    restart: on-failure
+
+  stats:
+    build:
+      context: ./stats
+      dockerfile: Dockerfile
+    ports:
+      - "8083:8083"
+      - "9083:9083"
+    environment:
+      HTTP_PORT: "8083"
+      GRPC_PORT: "9083"
+      DB_HOST: stats-db
+      DB_PORT: "5432"
+      DB_USER: stats
+      DB_PASSWORD: stats_secret
+      DB_NAME: stats
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC: workout.events
+      KAFKA_GROUP: stats-consumer-group
+    depends_on:
+      stats-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [workout-net]
+    restart: on-failure
+
+volumes:
+  workout_db_data:
+  stats_db_data:
+
+networks:
+  workout-net:
+    driver: bridge

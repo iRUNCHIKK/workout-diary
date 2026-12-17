@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package stats.v1;
+
+option go_package = "github.com/workout-diary/stats/api/proto;statsv1";
+
+// StatsService — gRPC API сервиса статистики (user_id фиксирован = 1).
+service StatsService {
+  rpc GetOverview (GetOverviewRequest) returns (OverviewResponse);
+  rpc GetRecords (GetRecordsRequest) returns (RecordsResponse);
+  rpc GetHistory (GetHistoryRequest) returns (HistoryResponse);
+  rpc GetProgress (GetProgressRequest) returns (ProgressResponse);
+}
+
+message GetOverviewRequest {}
+
+message OverviewResponse {
+  string user_id = 1;
+  int32 total_workouts = 2;
+  int32 total_sets = 3;
+  double total_volume = 4;
+  int32 personal_records_count = 5;
+  string last_workout_at = 6; // RFC3339 or empty
+}
+
+message GetRecordsRequest {}
+
+message PersonalRecord {
+  string exercise_id = 1;
+  string exercise_name = 2;
+  string record_type = 3;
+  double value = 4;
+  string workout_id = 5;
+  string achieved_at = 6;
+}
+
+message RecordsResponse {
+  repeated PersonalRecord records = 1;
+}
+
+message GetHistoryRequest {}
+
+message WorkoutSummary {
+  string workout_id = 1;
+  string user_id = 2;
+  string title = 3;
+  string completed_at = 4;
+  double total_volume = 5;
+  int32 total_sets = 6;
+  int32 total_exercises = 7;
+}
+
+message HistoryResponse {
+  repeated WorkoutSummary workouts = 1;
+}
+
+message GetProgressRequest {
+  string exercise_id = 1;
+}
+
+message ProgressPoint {
+  string workout_id = 1;
+  string completed_at = 2;
+  double max_weight_kg = 3;
+  double exercise_volume = 4;
+  int32 total_reps = 5;
+  int32 total_sets = 6;
+}
+
+message ProgressResponse {
+  string exercise_id = 1;
+  string exercise_name = 2;
+  repeated ProgressPoint points = 3;
+}

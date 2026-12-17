@@ -1,0 +1,30 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Stats Service API",
+    "description": "Статистика (HTTP). user_id=1. Данные из Kafka workout.completed. Авторизация не нужна.",
+    "version": "1.0.0"
+  },
+  "servers": [{"url": "http://localhost:8083"}],
+  "paths": {
+    "/health": {
+      "get": {"summary": "Healthcheck", "responses": {"200": {"description": "OK"}}}
+    },
+    "/api/v1/stats/overview": {
+      "get": {"summary": "Обзор: тренировки, объём, подходы, рекорды", "responses": {"200": {"description": "OK"}}}
+    },
+    "/api/v1/stats/records": {
+      "get": {"summary": "Личные рекорды (max_weight, max_volume)", "responses": {"200": {"description": "OK"}}}
+    },
+    "/api/v1/stats/history": {
+      "get": {"summary": "История завершённых тренировок", "responses": {"200": {"description": "OK"}}}
+    },
+    "/api/v1/stats/exercises/{exerciseId}/progress": {
+      "get": {
+        "summary": "Прогресс по упражнению",
+        "parameters": [{"name": "exerciseId", "in": "path", "required": true, "schema": {"type": "string", "example": "2"}}],
+        "responses": {"200": {"description": "OK"}}
+      }
+    }
+  }
+}
